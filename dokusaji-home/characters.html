@@ -63,6 +63,7 @@ dialog::backdrop{background:rgba(8,5,12,.78)}
 .lead2{color:var(--sub);font-size:14.5px;margin:-12px 0 26px}
 .count{color:var(--gold)}
 </style>
+<script data-goatcounter="https://dokusaji.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div class="top"><a class="back" href="./">← 毒も薬もさじ加減！</a></div>
@@ -79,6 +80,7 @@ dialog::backdrop{background:rgba(8,5,12,.78)}
 const dlg=document.getElementById('dlg');
 function openCard(b){
   const p=JSON.parse(b.dataset.i);
+  if(window.goatcounter&&goatcounter.count)goatcounter.count({path:'人物/'+p.name,title:p.name,event:true});
   const im=document.getElementById('dimg'); im.src=p.b; im.alt=p.name;
   document.getElementById('dn').textContent=p.name;
   document.getElementById('dr').textContent=p.role;
