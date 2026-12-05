@@ -92,6 +92,16 @@ td.sum{color:var(--acc);font-weight:700}
   <table id="note-top" hidden></table>
   <div class="note" id="note-note"></div>
 </div>
+
+<div class="card">
+  <div class="src-title"><span class="dot" style="background:#e7a85a"></span>毒さじホームページ <span class="badge" id="home-badge"></span></div>
+  <div class="kv" id="home-kv" hidden></div>
+  <table id="home-days" hidden></table>
+  <table id="home-pages" hidden></table>
+  <table id="home-chars" hidden></table>
+  <table id="home-refs" hidden></table>
+  <div class="note" id="home-note"></div>
+</div>
 </div>
 
 <script>
@@ -208,6 +218,7 @@ function render(d){
     $("line-note").textContent = "PCの「お知らせハブ」→🔗連携→「🟩 LINEにログイン」→「🟩② LINE接続テスト」で監視が始まります。";
   }
   renderNote(nt, noteCnt, NNET);
+  renderHome(d.home || {ok:false});
 }
 
 function plus(n){ return n > 0 ? `<span style="color:var(--ok)">+${n}</span>` : n < 0 ? `${n}` : `<span style="color:var(--sub)">±0</span>`; }
@@ -257,6 +268,37 @@ function renderNote(nt, cnt, NNET){
   $("note-note").innerHTML = (sales.length ? "最近売れた記事：" + sales.join("／") + "<br>" : "")
     + (nt.notices_ok ? "" : "※売れた数は、PCからnoteのお知らせが読めないため、まだ数えられていません。<br>")
     + "閲覧はnote側の集計なので数時間遅れます。金額は¥100×件数から手数料を引いた概算です。";
+}
+function renderHome(h){
+  if(!h.ok){
+    $("home-badge").textContent = "準備中";
+    $("home-note").textContent = h.err ? "閲覧数を読めませんでした：" + h.err : "PCの準備が済むと、ここにホームページの閲覧数が出ます。";
+    return;
+  }
+  $("home-badge").textContent = "計測中";
+  $("home-badge").style.background = "var(--ok)";
+  const days = h.days || {};
+  const keys = Object.keys(days).sort();
+  const today = keys.length ? days[keys[keys.length-1]] : 0;
+  const yest = keys.length > 1 ? days[keys[keys.length-2]] : 0;
+  const w = keys.slice(-7).reduce((a,k) => a + (days[k]||0), 0);
+  $("home-kv").hidden = false;
+  $("home-kv").innerHTML = kv("きょう", today) + kv("きのう", yest) + kv("この7日", w) + kv("合計", `${h.total ?? 0}<small>（12/5〜）</small>`);
+  let rows = "<tr><th>日</th><th>閲覧</th><th></th></tr>";
+  const mx = Math.max(1, ...keys.map(k => days[k]||0));
+  for(const k of keys.slice(-14).reverse()){
+    const [, mo, dd] = k.split("-"), n = days[k]||0;
+    rows += `<tr><td>${+mo}/${+dd}</td><td>${n}</td><td style="width:55%"><div style="height:8px;border-radius:4px;background:#e7a85a;width:${Math.round(n/mx*100)}%"></div></td></tr>`;
+  }
+  $("home-days").hidden = !keys.length; $("home-days").innerHTML = rows;
+  const tbl = (id, head, list) => {
+    $(id).hidden = !(list && list.length);
+    $(id).innerHTML = `<tr><th>${head}</th><th>この7日</th></tr>` + (list||[]).map(([n,c]) => `<tr><td style="font-size:12px">${esc(n)}</td><td>${c}</td></tr>`).join("");
+  };
+  tbl("home-pages", "ページ", h.pages);
+  tbl("home-chars", "開かれた人物", h.chars);
+  tbl("home-refs", "どこから来たか", h.refs);
+  $("home-note").textContent = "人数はGoatCounterの数え方（同じ人の続けての閲覧はまとめて数える）。PCのハブが3時間ごとに更新します。";
 }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]); }
 function kv(k, v){ return `<div><div class="k">${k}</div><div class="v">${v}</div></div>`; }
