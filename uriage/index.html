@@ -94,6 +94,14 @@ td.sum{color:var(--acc);font-weight:700}
 </div>
 
 <div class="card">
+  <div class="src-title"><span class="dot" style="background:#4ba3e3"></span>カクヨム（毒さじ） <span class="badge" id="kaku-badge"></span></div>
+  <div class="kv" id="kaku-kv" hidden></div>
+  <table id="kaku-days" hidden></table>
+  <table id="kaku-eps" hidden></table>
+  <div class="note" id="kaku-note"></div>
+</div>
+
+<div class="card">
   <div class="src-title"><span class="dot" style="background:#e7a85a"></span>毒さじホームページ <span class="badge" id="home-badge"></span></div>
   <div class="kv" id="home-kv" hidden></div>
   <table id="home-days" hidden></table>
@@ -218,6 +226,7 @@ function render(d){
     $("line-note").textContent = "PCの「お知らせハブ」→🔗連携→「🟩 LINEにログイン」→「🟩② LINE接続テスト」で監視が始まります。";
   }
   renderNote(nt, noteCnt, NNET);
+  renderKaku(d.kakuyomu || {ok:false});
   renderHome(d.home || {ok:false});
 }
 
@@ -268,6 +277,34 @@ function renderNote(nt, cnt, NNET){
   $("note-note").innerHTML = (sales.length ? "最近売れた記事：" + sales.join("／") + "<br>" : "")
     + (nt.notices_ok ? "" : "※売れた数は、PCからnoteのお知らせが読めないため、まだ数えられていません。<br>")
     + "閲覧はnote側の集計なので数時間遅れます。金額は¥100×件数から手数料を引いた概算です。";
+}
+function renderKaku(k){
+  if(!k.ok){
+    $("kaku-badge").textContent = "準備中";
+    $("kaku-note").textContent = k.err || "PCの予定タスク「【毎晩】note日報」が数字を取ると、ここに出ます。";
+    return;
+  }
+  $("kaku-badge").textContent = k.old ? "古い" : "連携中";
+  $("kaku-badge").style.background = k.old ? "var(--acc)" : "var(--ok)";
+  const days = k.days || {}, keys = Object.keys(days).sort();
+  const last = keys.length ? days[keys[keys.length-1]] : 0;
+  const w = keys.slice(-7).reduce((a,x) => a + (days[x]||0), 0);
+  $("kaku-kv").hidden = false;
+  $("kaku-kv").innerHTML = kv("閲覧（累計）", `${k.pv ?? "?"}<small> PV</small>`) + kv("この7日", `${w}<small> PV</small>`) +
+    kv("フォロー", k.follow ?? "?") + kv("★", k.star ?? "?") + kv("応援♥", k.heart ?? "?") + kv("コメント・レビュー", `${k.comment ?? "?"}<small> ・ ${k.review ?? "?"}</small>`);
+  let rows = "<tr><th>日</th><th>PV</th><th></th></tr>";
+  const mx = Math.max(1, ...keys.slice(-14).map(x => days[x]||0));
+  for(const x of keys.slice(-14).reverse()){
+    const [, mo, dd] = x.split("-"), n = days[x]||0;
+    rows += `<tr><td>${+mo}/${+dd}</td><td>${n}</td><td style="width:55%"><div style="height:8px;border-radius:4px;background:#4ba3e3;width:${Math.round(n/mx*100)}%"></div></td></tr>`;
+  }
+  $("kaku-days").hidden = !keys.length; $("kaku-days").innerHTML = rows;
+  const eps = k.eps || [];
+  $("kaku-eps").hidden = !eps.length;
+  $("kaku-eps").innerHTML = "<tr><th>話</th><th>PV</th></tr>" + eps.map(e => `<tr><td style="font-size:12px">${esc(e.name)}</td><td>${e.pv}</td></tr>`).join("");
+  const t = k.taken_at ? new Date(k.taken_at) : null;
+  $("kaku-note").textContent = (t ? `取った時刻：${t.getMonth()+1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")}。` : "") +
+    "数字は毎晩21時ごろ取ります。カクヨムの集計は1日遅れなので、その日の分は翌日に増えます。";
 }
 function renderHome(h){
   if(!h.ok){
