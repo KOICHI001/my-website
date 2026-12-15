@@ -60,6 +60,14 @@ td.sum{color:var(--acc);font-weight:700}
 <div id="err" hidden></div>
 <div class="note" id="stale" hidden style="background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:10px;color:var(--acc)">⏰ この数字は少し前のものです。ご自宅のPCが起動すると自動で新しくなります（見るだけならこのままでOK）。</div>
 
+<div class="card" id="stock-card">
+  <div class="src-title"><span class="dot" style="background:#e05a8a"></span>株の見張り <span class="badge" id="stock-badge"></span></div>
+  <div id="stock-held"></div>
+  <div id="stock-alerts"></div>
+  <table id="stock-tbl"></table>
+  <div class="note" id="stock-note"></div>
+</div>
+
 <div class="card" id="total">
   <h2>💰 受け取り見込み（概算）</h2>
   <div class="big" id="t-net"></div>
@@ -228,6 +236,59 @@ function render(d){
   renderNote(nt, noteCnt, NNET);
   renderKaku(d.kakuyomu || {ok:false});
   renderHome(d.home || {ok:false});
+  renderStocks(d.stocks || {ok:false});
+}
+
+function spark(closes, up){
+  const v = (closes || []).map(x => x[1]); if(v.length < 2) return "";
+  const mn = Math.min(...v), mx = Math.max(...v), w = 70, h = 22, r = (mx - mn) || 1;
+  const pts = v.map((y,i) => `${(i/(v.length-1)*w).toFixed(1)},${(h - (y-mn)/r*h).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" style="vertical-align:middle"><polyline fill="none" stroke="${up ? "var(--ok)" : "var(--ng)"}" stroke-width="1.5" points="${pts}"/></svg>`;
+}
+function ykabu(n){ return n == null ? "?" : (n < 100 ? n.toFixed(1).replace(/\.0$/,"") : Math.round(n).toLocaleString()); }
+function renderStocks(st){
+  if(!st.ok || !st.data){
+    $("stock-badge").textContent = "準備中";
+    $("stock-note").textContent = "PCの「お知らせハブ」が株価を取ると、ここに出ます。";
+    return;
+  }
+  $("stock-badge").textContent = "見張り中"; $("stock-badge").style.background = "var(--ok)";
+  // 持ち株：買った値段との差（乖離）を大きく
+  const held = (st.list || []).filter(s => s.held && s.buy_price && st.data[s.code]);
+  let tot = 0, cost = 0;
+  $("stock-held").innerHTML = held.map(s => {
+    const q = st.data[s.code], g = q.gap ?? 0, col = g > 0 ? "var(--ok)" : g < 0 ? "var(--ng)" : "var(--sub)";
+    tot += q.pl || 0; cost += s.buy_price * (s.shares || 0);
+    return `<div style="background:var(--card2);border-radius:12px;padding:10px 12px;margin-top:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <div style="font-weight:700">⭐ ${esc(s.name)} <span style="font-size:11px;color:var(--sub)">${esc(s.code)}・${s.shares || "?"}株</span></div>
+        <div style="font-size:26px;font-weight:700;color:${col}">${g > 0 ? "+" : ""}${g}%</div></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:2px">
+        <div>買値 ${ykabu(s.buy_price)}円${s.buy_guess ? '<span style="color:var(--acc)">（仮）</span>' : ""} → 今 <b>${ykabu(q.price)}円</b></div>
+        <div style="color:${col};font-weight:700">${(q.pl||0) > 0 ? "+" : ""}${(q.pl||0).toLocaleString()}円</div></div></div>`;
+  }).join("") + (held.length > 1 ? `<div style="text-align:right;font-size:13px;margin-top:6px">持ち株の合計 <b style="color:${tot >= 0 ? "var(--ok)" : "var(--ng)"};font-size:16px">${tot > 0 ? "+" : ""}${tot.toLocaleString()}円</b>${cost ? `<span style="color:var(--sub)">（${tot >= 0 ? "+" : ""}${(tot/cost*100).toFixed(1)}%）</span>` : ""}</div>` : "");
+  const ev = (st.events || []).slice(0, 5);
+  $("stock-alerts").innerHTML = ev.map(e => {
+    const up = e.pct > 0;
+    return `<div style="background:var(--card2);border-radius:10px;padding:8px 10px;margin-top:8px;border-left:4px solid ${up ? "var(--ok)" : "var(--ng)"}">
+      <div style="font-size:11px;color:var(--sub)">${esc(e.t.slice(5).replace("-","/"))}</div>
+      <div style="font-weight:700">${up ? "📈" : "📉"} ${esc(e.name)} ${ykabu(e.price)}円 <span style="color:${up ? "var(--ok)" : "var(--ng)"}">${e.pct > 0 ? "+" : ""}${e.pct}%</span></div>
+      <div style="font-size:11px;color:var(--sub)">${e.kind === "buy" ? "買った値段" : "前に知らせた"} ${ykabu(e.from)}円 から</div></div>`;
+  }).join("");
+  let rows = "<tr><th>銘柄</th><th>今の値</th><th>前日比</th><th>1か月</th></tr>";
+  const lst = (st.list || []).slice().sort((a,b) => (b.held?1:0) - (a.held?1:0));
+  for(const s of lst){
+    const q = st.data[s.code]; if(!q) continue;
+    const ch = q.prev ? (q.price / q.prev - 1) * 100 : 0, up = ch >= 0;
+    const c0 = (q.closes || [])[0], up1m = c0 ? q.price >= c0[1] : true;
+    rows += `<tr><td>${s.held ? "⭐ " : ""}<a href="https://finance.yahoo.co.jp/quote/${esc(s.code)}.T" style="color:var(--txt);text-decoration:none">${esc(s.name)}</a><div style="font-size:10px;color:var(--sub)">${esc(s.code)}${s.held ? "・持ち株" : ""}</div></td>
+      <td><b>${ykabu(q.price)}</b><small style="color:var(--sub)">円</small></td>
+      <td style="color:${ch > 0 ? "var(--ok)" : ch < 0 ? "var(--ng)" : "var(--sub)"}">${ch > 0 ? "+" : ""}${ch.toFixed(1)}%</td>
+      <td>${spark(q.closes, up1m)}</td></tr>`;
+  }
+  $("stock-tbl").innerHTML = rows;
+  const pct = st.alert_pct ?? 5;
+  $("stock-note").textContent = `値を見た時刻：${st.checked || "?"}。持ち株は買った値段との差が ${pct}%・${pct*2}%…の段を越えた時、ほかは前に知らせた値から ${pct}% 動いた時に、こことPCのハブに知らせが出ます。⭐は持ち株。市場が開いている間はPCが10分おきに見て、30分おきにここへ送ります（値は約20分遅れ）。売り買いはSBIのアプリからご自身で。`;
 }
 
 function plus(n){ return n > 0 ? `<span style="color:var(--ok)">+${n}</span>` : n < 0 ? `${n}` : `<span style="color:var(--sub)">±0</span>`; }
