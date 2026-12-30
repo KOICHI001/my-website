@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>毒さじ防衛戦（開発中）</title>
+<link rel="icon" href="../dokusaji-home/icon.png"><link rel="apple-touch-icon" href="../dokusaji-home/icon.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 20%,#3a2547,#160e18 70%);color:#f4ead8;font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;display:grid;place-items:center;padding:24px}
+main{width:100%;max-width:360px;text-align:center}
+h1{font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;font-size:34px;letter-spacing:.06em;margin:0 0 10px}
+p{color:#cbbcae;font-size:15px;line-height:1.8;margin:0 0 26px}
+label{display:block;text-align:left;font-size:14px;margin:0 0 6px}
+input{width:100%;height:52px;font-size:18px;padding:0 14px;border-radius:10px;border:1px solid #6b5570;background:#110c14;color:#f4ead8}
+button{width:100%;height:54px;margin-top:14px;font-size:18px;font-weight:700;border:0;border-radius:10px;background:#ff7a35;color:#1d0f08}
+button:disabled{opacity:.6}:focus-visible{outline:3px solid #ffd15c;outline-offset:2px}
+#m{min-height:28px;margin:14px 0 18px;color:#ffb3a0}a{color:#cbbcae;font-size:14px}
+</style></head><body><main>
+<h1>毒さじ防衛戦</h1><p>開発中のゲームです。<br>合言葉を知っている方だけ遊べます。</p>
+<form id="f"><label for="w">合言葉</label><input id="w" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button id="b">ゲームを開く</button></form>
+<p id="m" role="status"></p><a href="../dokusaji-home/">ホームページへ戻る</a></main>
+<script>
+(()=>{const $=i=>document.getElementById(i),KEY='dkg_word';
+let bin=null,pct=0,say=()=>{};
+async function get(n){ // 8秒なにも届かなければ、最初から取り直す（5回まで）
+  const ab=new AbortController();let t;const alive=()=>{clearTimeout(t);t=setTimeout(()=>ab.abort(),8000)};
+  try{alive();const r=await fetch('game.bin?v=5a60285caf'+(n?'&r='+n:''),{signal:ab.signal});if(!r.ok)throw 0;const rd=r.body.getReader(),out=new Uint8Array(2047584);let o=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;alive();out.set(value,o);o+=value.length;pct=Math.floor(o/2047584*100);say()}
+    if(o!==2047584)throw 0;return out.buffer}
+  catch(e){if(n<4){await new Promise(r=>setTimeout(r,500));return get(n+1)}throw Error('net')}finally{clearTimeout(t)}
+}
+const load=()=>bin||(bin=get(0).catch(e=>{bin=null;throw e}));load().catch(()=>{});
+async function open(word){
+  const d=await load(),k0=await crypto.subtle.importKey('raw',new TextEncoder().encode(word),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:d.slice(0,16),iterations:600000},k0,{name:'AES-GCM',length:256},false,['decrypt']);
+  const u=await crypto.subtle.decrypt({name:'AES-GCM',iv:d.slice(16,28)},key,d.slice(28)); // 合言葉が違うとここで失敗する
+  const n=new DataView(u).getUint32(0),head=JSON.parse(new TextDecoder().decode(new Uint8Array(u,4,n)));let o=4+n,html='';const map={};
+  for(const[p,len,type]of head){const part=u.slice(o,o+len);o+=len;if(p==='index.html')html=new TextDecoder().decode(part);else map[p]=URL.createObjectURL(new Blob([part],{type}))}
+  try{sessionStorage.setItem(KEY,word)}catch(e){}
+  html=html.replace('"__ASSETS__"',()=>JSON.stringify(map)).replace(/url\((img\/[\w.]+)\)/g,(a,p)=>map[p]?`url(${map[p]})`:a);
+  document.open();document.write(html);document.close();
+}
+async function go(word,quiet){$('b').disabled=true;say=()=>{$('m').textContent=pct<100?`読み込んでいます… ${pct}%`:'開いています…'};say();
+  try{await open(word)}catch(e){say=()=>{};$('b').disabled=false;$('m').textContent=e.message==='net'?'読み込めませんでした。電波の良い所で、もう一度押してください。':quiet?'':'合言葉が違います。';if(!quiet)$('w').select()}}
+$('f').onsubmit=e=>{e.preventDefault();go($('w').value.normalize('NFKC').trim().toLowerCase())};
+let s=null;try{s=sessionStorage.getItem(KEY)}catch(e){}if(s)go(s,1); // 同じタブで読み直した時は聞き直さない
+})();
+</script></body></html>
