@@ -23,9 +23,9 @@ button:disabled{opacity:.6}:focus-visible{outline:3px solid #ffd15c;outline-offs
 let bin=null,pct=0,say=()=>{};
 async function get(n){ // 8秒なにも届かなければ、最初から取り直す（5回まで）
   const ab=new AbortController();let t;const alive=()=>{clearTimeout(t);t=setTimeout(()=>ab.abort(),8000)};
-  try{alive();const r=await fetch('game.bin?v=b1d4df6c4e'+(n?'&r='+n:''),{signal:ab.signal});if(!r.ok)throw 0;const rd=r.body.getReader(),out=new Uint8Array(2480916);let o=0;
-    for(;;){const{done,value}=await rd.read();if(done)break;alive();out.set(value,o);o+=value.length;pct=Math.floor(o/2480916*100);say()}
-    if(o!==2480916)throw 0;return out.buffer}
+  try{alive();const r=await fetch('game.bin?v=be9c28ad8d'+(n?'&r='+n:''),{signal:ab.signal});if(!r.ok)throw 0;const rd=r.body.getReader(),out=new Uint8Array(2480974);let o=0;
+    for(;;){const{done,value}=await rd.read();if(done)break;alive();out.set(value,o);o+=value.length;pct=Math.floor(o/2480974*100);say()}
+    if(o!==2480974)throw 0;return out.buffer}
   catch(e){if(n<4){await new Promise(r=>setTimeout(r,500));return get(n+1)}throw Error('net')}finally{clearTimeout(t)}
 }
 const load=()=>bin||(bin=get(0).catch(e=>{bin=null;throw e}));load().catch(()=>{});
